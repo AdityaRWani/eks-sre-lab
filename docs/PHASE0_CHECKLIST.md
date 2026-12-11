@@ -20,8 +20,8 @@ Missing: terraform, helm, tflint.
 
 ## C. GitHub repo (YOU)
 - [✓] Create a PRIVATE repo `AdityaRWani/eks-sre-lab` (empty, no README)
-- [ ] Settings, Environments: create `lab-apply` and add yourself as a required reviewer
-- [ ] I will have the local repo ready to push once you approve
+- [✓] Settings, Environments: create `lab-apply` (restricted to `main`; required reviewers are not available for private repos on this plan, so apply is manual-dispatch only)
+- [✓] Local repo pushed to GitHub
 
 ## D. Bootstrap (YOU run, I review the plan output)
 In PowerShell, from the repo folder:
@@ -32,15 +32,15 @@ notepad terraform.tfvars        # put your real alert email, file is gitignored
 terraform init
 terraform plan -out tfplan
 ```
-- [ ] Paste the plan summary to me. I check it creates only: S3 state bucket (+versioning, encryption, public block), OIDC provider, 2 IAM roles, 2 budgets
-- [ ] `terraform apply tfplan`
-- [ ] Confirm the budget email subscription arrived and click confirm if asked
-- [ ] Note the three outputs (state bucket, plan role ARN, apply role ARN). They contain your account ID: keep them out of the public repo
+- [✓] Paste the plan summary to me. I check it creates only: S3 state bucket (+versioning, encryption, public block), OIDC provider, 2 IAM roles, 2 budgets
+- [✓] `terraform apply tfplan`
+- [✓] Confirm the budget email subscription arrived and click confirm if asked
+- [✓] Note the three outputs (state bucket, plan role ARN, apply role ARN). They contain your account ID: keep them out of the public repo
 
 ## E. Done when
-- [ ] `terraform output` shows the bucket and both role ARNs
-- [ ] A budget exists at USD 10 and USD 25 (console, Billing, Budgets)
-- [ ] Nothing billable is running (`aws ec2 describe-instances` is empty; the bootstrap creates only free or near-free resources)
+- [✓] `terraform output` shows the bucket and both role ARNs
+- [✓] A budget exists at USD 10 and USD 25 (console, Billing, Budgets)
+- [✓] Nothing billable is running (`aws ec2 describe-instances` is empty; the bootstrap creates only free or near-free resources)
 
 ## Known lab trade-off
 The apply role uses AdministratorAccess, protected by an environment-only trust. Documented in `bootstrap/main.tf`; tighten before calling it anything but a lab.

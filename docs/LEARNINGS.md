@@ -45,6 +45,18 @@ Rules for this file
 - **Decision (2026-12-10):** keep the project's own $10 and $25 budgets even though the account already has a $10 budget. Everything the project creates stays separate, budgets and alarms included, so the whole lab can be removed with one `terraform destroy` and its cost is easy to attribute.
 - **Open questions:** is a manual-dispatch apply an acceptable substitute for an approval gate?
 
+### 2026-12-10 - Phase 0 - Bootstrap applied and verified
+- **Goal:** create the state bucket, CI identity and budget alarms, then prove they are what I intended.
+- **What I did:** re-ran `terraform plan` (still 12 to add, 0 to change, 0 to destroy, so the day-old plan was not stale), applied it, then checked each resource with the AWS CLI instead of trusting the apply output.
+- **What I learned:**
+  - Verifying with an independent read (`aws s3api get-bucket-versioning`, `aws iam get-role`) catches mistakes that "apply complete" does not. The checks confirmed: versioning on, AES256 encryption, all four public-access blocks on, apply role trusted only for `repo:AdityaRWani/eks-sre-lab:environment:lab-apply`, plan role trusted only for `...:pull_request`, both with audience `sts.amazonaws.com`.
+  - Naming the project's budgets `eks-sre-lab-<n>-usd` keeps them separate from the account's older budgets, so the lab's cost alarms can be removed with the lab.
+- **Surprises and mistakes:** none this session.
+- **Decisions and why:** kept the project's own $10 and $25 budgets even though a $10 budget already existed in the account. Separation matters more than the small duplication: one `terraform destroy` removes everything the lab created.
+- **Evidence:** read-only AWS CLI checks on 2026-12-10; no EC2 instances in us-east-1 after apply, so nothing billable is running.
+- **How I would explain it in an interview:** I did not stop at "apply succeeded". I read back the bucket settings and the role trust conditions to confirm that only pull requests can assume the read-only role and only the protected environment can assume the admin one.
+- **Open questions:** none.
+
 ---
 
 ## Phase 1 - Network and EKS in Terraform

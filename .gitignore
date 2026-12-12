@@ -26,3 +26,6 @@ Thumbs.db
 apply.log
 apply_start.txt
 apply_end.txt
+destroy.log
+destroy_start.txt
+destroy_end.txt

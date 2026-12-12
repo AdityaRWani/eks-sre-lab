@@ -87,6 +87,15 @@ Rules for this file
 - **How I would explain it in an interview:** I restricted the Kubernetes API to my own address, applied a reviewed plan file, and proved access with kubectl, checking that the nodes were spot and spread across two zones.
 - **Open questions:** real cost of this session (check Cost Explorer tomorrow, tag Project=eks-sre-lab); destroy time still to be measured.
 
+### 2026-12-12 - Phase 1 - First teardown
+- **Goal:** destroy everything the lab created and prove nothing is left billing.
+- **What I did:** `terraform destroy` on the lab stack, then read back with the AWS CLI: EKS clusters, running EC2 instances, tagged VPCs, the cluster log group and KMS aliases.
+- **What I learned:** teardown took about as long as the apply, mostly the control plane and node group. Because nothing created a load balancer or volume from inside Kubernetes, Terraform could remove the VPC without leftover dependencies. A later phase that installs a Service of type LoadBalancer must delete it before `make down`, or the VPC delete will hang.
+- **Surprises and mistakes:** my first log-group check failed with a validation error: Git Bash rewrote the `/aws/...` argument into a Windows path. Fixed with `MSYS_NO_PATHCONV=1`.
+- **Evidence:** destroy 2026-12-12 22:55:57Z to 23:07:49Z (11 min 52 s): "Destroy complete! Resources: 43 destroyed". Afterwards no EKS cluster, no running instances and no tagged VPC. The stack was up about 28 minutes (apply start 22:27:30Z to destroy end 23:07:49Z, about 40 minutes of wall clock including checks).
+- **How I would explain it in an interview:** I measured apply and destroy times, and after destroying I queried AWS directly instead of trusting Terraform's output.
+- **Open questions:** the real session cost from Cost Explorer (lags about a day).
+
 ## Phase 2 - App, Helm, ECR, CI pipeline
 (no entries yet)
 
@@ -107,6 +116,7 @@ Record the real bill after each session. Source: AWS Billing console or Cost Exp
 
 | Date | Session | What was running | Hours up | Cost (USD) | Notes |
 |---|---|---|---|---|---|
+| 2026-12-12 | Phase 1 first apply | EKS 1.35, 2 spot nodes, no NAT | about 0.7 (22:27 to 23:07 UTC, incl. 14 min create, 12 min destroy) | pending Cost Explorer | check tomorrow, tag Project=eks-sre-lab |
 
 ## Things I would do differently
 (fill in as they come up)

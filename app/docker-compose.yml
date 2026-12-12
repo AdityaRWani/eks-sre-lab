@@ -1,0 +1,16 @@
+services:
+  redis:
+    image: redis:7-alpine
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment:
+      REDIS_HOST: redis
+      FAIL_RATE: ${FAIL_RATE:-0}
+      EXTRA_LATENCY_MS: ${EXTRA_LATENCY_MS:-0}
+      CRASH_ON_START: ${CRASH_ON_START:-false}
+    depends_on: [redis]
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    environment: { BACKEND_URL: "http://backend:8081" }
+    ports: ["8080:8080"]
+    depends_on: [backend]

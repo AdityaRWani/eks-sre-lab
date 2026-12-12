@@ -1,0 +1,52 @@
+name: pr-checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.10.5" }
+      - name: fmt
+        run: terraform fmt -check -recursive
+      - name: validate lab
+        run: cd infra/envs/lab && terraform init -backend=false && terraform validate
+      - name: validate bootstrap
+        run: cd bootstrap && terraform init -backend=false && terraform validate
+      - name: checkov (IaC policy scan)
+        run: pip install checkov && checkov -d infra --framework terraform --quiet --compact --soft-fail
+      - uses: azure/setup-helm@v4
+      - name: helm lint
+        run: helm lint charts/demo --set image.registry=example.invalid
+      - name: docker build (no push)
+        run: |
+          docker build -f app/frontend/Dockerfile -t frontend:ci app
+          docker build -f app/backend/Dockerfile -t backend:ci app
+
+  plan:
+    # Read-only role, trusted only for pull_request events (see bootstrap/main.tf).
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.10.5" }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.PLAN_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: terraform plan, no lock because the read-only role cannot write the lock file
+        run: |
+          cd infra/envs/lab
+          terraform init -backend-config="bucket=${{ vars.STATE_BUCKET }}"
+          terraform plan -lock=false -input=false -no-color | tee plan.txt

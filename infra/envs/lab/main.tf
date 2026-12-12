@@ -1,3 +1,8 @@
+# The CI apply role (created in bootstrap) must be able to run kubectl/helm against the cluster.
+data "aws_iam_role" "ci_apply" {
+  name = "eks-sre-lab-gha-apply"
+}
+
 module "network" {
   source       = "../../modules/network"
   name         = var.cluster_name
@@ -23,6 +28,18 @@ module "eks" {
   # Grants the identity running terraform cluster-admin through an EKS access entry
   # (no aws-auth ConfigMap).
   enable_cluster_creator_admin_permissions = true
+
+  access_entries = {
+    ci_apply = {
+      principal_arn = data.aws_iam_role.ci_apply.arn
+      policy_associations = {
+        admin = {
+          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = { type = "cluster" }
+        }
+      }
+    }
+  }
 
   cluster_enabled_log_types = ["api", "audit", "authenticator"]
 

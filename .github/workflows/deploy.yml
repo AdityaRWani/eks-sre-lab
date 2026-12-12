@@ -1,0 +1,64 @@
+name: deploy
+# Manual only. GitHub's required-reviewer gate is unavailable on this private repo plan,
+# so a human pressing "Run workflow" is the approval step.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "apply = create/update infra, build and deploy; destroy = tear everything down"
+        type: choice
+        options: [apply, destroy]
+        default: apply
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: lab-apply
+    env:
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.10.5" }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.APPLY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: terraform init
+        run: cd infra/envs/lab && terraform init -backend-config="bucket=${{ vars.STATE_BUCKET }}"
+
+      - name: terraform destroy
+        if: inputs.action == 'destroy'
+        run: cd infra/envs/lab && terraform destroy -auto-approve -input=false -var 'api_allowed_cidrs=["0.0.0.0/0"]'
+
+      - name: terraform apply
+        if: inputs.action == 'apply'
+        # Runner IPs change every run, so CI cannot use the /32 allow-list used locally.
+        run: cd infra/envs/lab && terraform apply -auto-approve -input=false -var 'api_allowed_cidrs=["0.0.0.0/0"]'
+
+      - name: login to ECR
+        if: inputs.action == 'apply'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: build and push images (immutable tag = git SHA)
+        if: inputs.action == 'apply'
+        run: |
+          for s in frontend backend; do
+            img="${{ steps.ecr.outputs.registry }}/eks-sre-lab/$s:${GITHUB_SHA::12}"
+            docker build -f app/$s/Dockerfile -t "$img" app
+            docker push "$img"
+          done
+      - uses: azure/setup-helm@v4
+        if: inputs.action == 'apply'
+      - name: helm deploy
+        if: inputs.action == 'apply'
+        run: |
+          aws eks update-kubeconfig --name eks-sre-lab
+          helm upgrade --install demo charts/demo --wait --timeout 5m \
+            --set image.registry=${{ steps.ecr.outputs.registry }} \
+            --set image.tag=${GITHUB_SHA::12}
+          kubectl get pods

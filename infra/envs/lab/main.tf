@@ -37,3 +37,8 @@ module "eks" {
     }
   }
 }
+
+module "ecr" {
+  source       = "../../modules/ecr"
+  repositories = ["eks-sre-lab/frontend", "eks-sre-lab/backend"]
+}

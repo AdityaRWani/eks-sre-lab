@@ -1,0 +1,29 @@
+# Set image.registry to the ECR registry host at deploy time (it contains the account ID):
+#   helm upgrade --install demo charts/demo --set image.registry=<account-id>.dkr.ecr.us-east-1.amazonaws.com --set image.tag=<tag>
+image:
+  registry: ""
+  tag: "latest"
+
+frontend:
+  replicas: 2
+  failRate: "0"
+  extraLatencyMs: "0"
+  crashOnStart: "false"
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+backend:
+  replicas: 2
+  failRate: "0"
+  extraLatencyMs: "0"
+  crashOnStart: "false"
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+redis:
+  image: redis:7-alpine
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 64Mi }

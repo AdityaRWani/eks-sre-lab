@@ -21,3 +21,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Local apply timing and logs
+apply.log
+apply_start.txt
+apply_end.txt

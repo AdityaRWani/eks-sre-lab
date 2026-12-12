@@ -74,6 +74,19 @@ Rules for this file
 - **How I would explain it in an interview:** I kept the network deliberately cheap and said why, and I checked the EKS version's support status against the AWS API before planning, because extended-support versions cost more per hour.
 - **Open questions:** apply now, or first narrow `api_allowed_cidrs` to my IP? What does one hour of this stack really cost (record in the cost log after the first apply)?
 
+### 2026-12-12 - Phase 1 - First apply and kubectl access
+- **Goal:** create the network and EKS cluster, narrow the API to my own IP, and reach the cluster with kubectl.
+- **What I did:** set `api_allowed_cidrs` to my public IP (/32) in a gitignored `terraform.tfvars`, saved a plan (`-out`), then applied that exact plan file. Ran `aws eks update-kubeconfig` and checked nodes, system pods and my identity.
+- **What I learned:**
+  - Applying a saved plan guarantees that what I reviewed is what gets created.
+  - EKS maps my IAM user to cluster-admin through the access entry, so `kubectl auth whoami` shows an IAM user ARN with no aws-auth ConfigMap involved.
+  - The two spot nodes landed in different AZs (us-east-1a and us-east-1b), which is what later node-loss drills need.
+- **Surprises and mistakes:** `kubectl auth whoami` prints the access key ID of the calling user. It is not a secret key, but I redacted it and the account ID before noting evidence here.
+- **Decisions and why:** narrowed the public API endpoint to my IP rather than leaving it open. If my IP changes (home network), kubectl will time out and I must update the variable and re-apply.
+- **Evidence:** `terraform apply` 2026-12-12 22:27:30Z to 22:41:45Z (14 min 15 s): "Apply complete! Resources: 43 added, 0 changed, 0 destroyed". Node group creation took 1m58s. `kubectl get nodes`: 2 nodes Ready, v1.35.11, capacity type SPOT, zones us-east-1a and us-east-1b. `kubectl get pods -A`: coredns x2, aws-node x2, kube-proxy x2 all Running.
+- **How I would explain it in an interview:** I restricted the Kubernetes API to my own address, applied a reviewed plan file, and proved access with kubectl, checking that the nodes were spot and spread across two zones.
+- **Open questions:** real cost of this session (check Cost Explorer tomorrow, tag Project=eks-sre-lab); destroy time still to be measured.
+
 ## Phase 2 - App, Helm, ECR, CI pipeline
 (no entries yet)
 

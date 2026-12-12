@@ -60,7 +60,19 @@ Rules for this file
 ---
 
 ## Phase 1 - Network and EKS in Terraform
-(no entries yet)
+
+### 2026-12-12 - Phase 1 - Network and EKS written, plan reviewed (not applied)
+- **Goal:** describe the VPC and EKS cluster as code and read the plan before creating anything billable.
+- **What I did:** wrote a small hand-made `network` module (VPC, internet gateway, two public subnets in two AZs, one route table, no NAT) and used the community `terraform-aws-modules/eks` module for the control plane and a spot managed node group (t3.medium and t3a.medium, 2 nodes). Moved the lab stack onto the S3 backend with the bucket passed at `init` time. Ran `terraform validate` and `terraform plan`.
+- **What I learned:**
+  - A NAT gateway is the usual hidden cost in small EKS labs. Public subnets plus security groups avoid it, at the price of nodes having public IPs. Fine for a lab, not a production pattern.
+  - EKS access entries replace the old `aws-auth` ConfigMap: `enable_cluster_creator_admin_permissions` gives the identity running Terraform cluster-admin without editing a ConfigMap.
+  - Backend blocks cannot use variables, so the bucket name (which contains the account ID) is supplied with `-backend-config` and never committed.
+- **Surprises and mistakes:** my default Kubernetes version, 1.33, turned out to be in **extended support**, which EKS bills at a higher control-plane rate. I found it by asking `aws eks describe-cluster-versions` instead of trusting my memory, and switched the default to 1.35 (standard support until 2027-03).
+- **Decisions and why:** hand-wrote the network (small, worth understanding) but used the community module for EKS (large, IAM-heavy); API endpoint is public with an `api_allowed_cidrs` variable to narrow it to my own IP.
+- **Evidence:** `terraform validate` passed; `terraform plan` on 2026-12-12: 43 to add, 0 to change, 0 to destroy. Nothing applied; no billable resource exists.
+- **How I would explain it in an interview:** I kept the network deliberately cheap and said why, and I checked the EKS version's support status against the AWS API before planning, because extended-support versions cost more per hour.
+- **Open questions:** apply now, or first narrow `api_allowed_cidrs` to my IP? What does one hour of this stack really cost (record in the cost log after the first apply)?
 
 ## Phase 2 - App, Helm, ECR, CI pipeline
 (no entries yet)

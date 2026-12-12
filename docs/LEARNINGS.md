@@ -97,7 +97,23 @@ Rules for this file
 - **Open questions:** the real session cost from Cost Explorer (lags about a day).
 
 ## Phase 2 - App, Helm, ECR, CI pipeline
-(no entries yet)
+
+### 2026-12-12 - Phase 2 - App, chart, ECR module and workflows written (not yet deployed)
+- **Goal:** have everything needed to deploy the demo app, so the next `make up` can go straight to a real deploy.
+- **What I did:** wrote a two-service Flask app plus Redis with Prometheus metrics and three failure switches (`FAIL_RATE`, `EXTRA_LATENCY_MS`, `CRASH_ON_START`), tested it with docker compose, wrote a Helm chart, an ECR Terraform module (immutable tags, scan on push, keep last 10 images) and two GitHub Actions workflows (PR checks with a read-only plan; manual deploy through the protected environment).
+- **What I learned:**
+  - gunicorn with several workers keeps separate Prometheus counters per worker, so `/metrics` would return different totals on each scrape. One worker with threads gives correct counters. This matters because the SLOs are computed from these counters.
+  - gunicorn restarts a worker that crashes at import, so the container stays "Up" and Kubernetes would never see a crash loop. `--preload` loads the app in the master, so a bad start exits the whole container with code 1, which is the behaviour the crash-loop drill needs.
+  - The CI apply role needs its own EKS access entry, otherwise `helm` and `kubectl` from CI fail even though Terraform succeeded.
+  - The read-only plan role cannot write the S3 lock file, so the PR plan uses `-lock=false`.
+- **Surprises and mistakes:**
+  - My first failure-injection test left the backend stopped; I redid it by passing the switches through compose environment variables.
+  - `pip freeze` writes `prometheus_client` with an underscore, so my name filter dropped it from the pinned requirements; caught by reading the output.
+  - A workflow step name contained a colon, which is invalid YAML and would have made GitHub reject the workflow. A local YAML parse caught it before pushing.
+- **Decisions and why:** CI deploys with the cluster API open to all IPs because runner addresses change; my local runs keep the /32 allow-list. Accepted for a lab, and documented here. ECR lives in the lab stack so `make down` removes it; the cost is rebuilding and pushing images each session.
+- **Evidence:** local requests returned 200 normally, 500 with `FAIL_RATE=1`, 0.63 s with `EXTRA_LATENCY_MS=600`, and the backend container exited with code 1 under `CRASH_ON_START=true`. `helm lint`: 0 failed. `terraform plan` with ECR and CI access: 49 to add, 0 to change, 0 to destroy. Nothing applied this part.
+- **How I would explain it in an interview:** I built the failure modes into the app so drills are config changes, and I tested each one locally first. Testing found two bugs that would have broken the drills: per-worker metrics and a crash that never reached Kubernetes.
+- **Open questions:** does the CI plan run cleanly with the read-only role on a real pull request? What does `make up` plus a deploy cost for one session?
 
 ## Phase 3 - Observability and SLOs
 (no entries yet)

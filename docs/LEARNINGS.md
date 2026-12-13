@@ -128,6 +128,19 @@ Rules for this file
 - **How I would explain it in an interview:** I deployed through a pipeline I could describe end to end, and I verified it by sending real requests and reading the metric, not just by seeing pods Running.
 - **Open questions:** the real cost of a session with the app running; whether the CI deploy workflow works end to end (repo variables not set yet).
 
+### 2026-12-13 - Phase 2 - Preview drill: bad config through helm, then rollback
+- **Goal:** try the bad-deploy drill by hand once, before the observability stack exists, to see what Kubernetes does and does not notice.
+- **What I did:** sent 40 requests as a baseline, ran `helm upgrade --reuse-values --set backend.failRate=0.3`, sent 200 requests, then `helm rollback demo 1` and sent 40 more. Requests went through a `kubectl port-forward` to the frontend.
+- **What I learned:**
+  - Every pod stayed `1/1 Running` with 0 restarts while about 29% of real requests failed. The probes only call `/healthz`, so they cannot see partial failure. Measuring real requests (SLOs) is what catches this.
+  - `helm rollback` creates a new revision (3) with revision 1's settings. History is kept, nothing is deleted.
+  - At 30% errors against a 0.5% allowed error rate, the error budget burns about 60 times faster than allowed. That ratio is the burn rate the fast-burn alert will use.
+- **Surprises and mistakes:** a few HTTP 502 responses (the frontend's "backend unreachable" case) appeared around the upgrade and the rollback, not the injected 500. Probable cause: old backend pods still receiving traffic while terminating. Not yet verified.
+- **Decisions and why:** used `--reuse-values` so the upgrade changed only the one value and kept the registry and image tag.
+- **Evidence:** baseline 40/40 HTTP 200. After upgrade (9 s): 140 x 200, 58 x 500, 2 x 502 out of 200 (29% injected errors). Rollback took 8 s. After rollback: 39 x 200, 1 x 502 out of 40. Not yet a formal drill: no alert existed, so time to detect is undefined here.
+- **How I would explain it in an interview:** Kubernetes reported a healthy service while a third of requests failed, because health probes and user-facing errors are different signals. That is why I am building SLO alerts from real request metrics.
+- **Open questions:** where do the 502s come from (terminating pods, missing preStop or readiness gap)? Does a PodDisruptionBudget or a graceful-shutdown setting remove them?
+
 ## Phase 3 - Observability and SLOs
 (no entries yet)
 

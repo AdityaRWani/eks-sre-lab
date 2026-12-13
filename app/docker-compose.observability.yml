@@ -1,0 +1,9 @@
+# Adds Prometheus to the demo app for local learning.
+# Run: docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+    depends_on: [frontend, backend]

@@ -155,6 +155,16 @@ Rules for this file
 - **How I would explain it in an interview:** a crash on start is caught by Kubernetes's readiness gate, so the old version keeps serving; a logic error such as a 30% error rate is not. The first needs a rollback you notice, the second needs SLO alerts to notice at all.
 - **Open questions:** how do I alert on a stalled rollout (for example a Deployment with unavailable replicas for more than a few minutes)?
 
+### 2026-12-13 - Phase 2 - Second teardown
+- **Goal:** remove the lab after the deploy and drills, and confirm nothing is left billing.
+- **What I did:** checked there were no LoadBalancer services or volumes, ran `terraform destroy`, then queried AWS for clusters, instances, VPCs, ECR repositories, log groups and KMS aliases.
+- **What I learned:** because the app was reached through `port-forward` and nothing created a load balancer or volume, the destroy ran straight through with no dependency problems. ECR repositories with `force_delete` were removed together with their images, so every new session needs a rebuild and push.
+- **Surprises and mistakes:** none this time.
+- **Decisions and why:** tore down instead of leaving the cluster up for Phase 3, which needs hours of focused work.
+- **Evidence:** destroy 2026-12-13 16:37:18Z to 16:49:04Z (11 min 46 s): "Destroy complete! Resources: 49 destroyed". Afterwards no EKS cluster, no running instances, no tagged VPC, no ECR repositories, no log group, no KMS alias. Stack was up from 16:04:05Z (apply start) to 16:49:04Z (destroy end), about 45 minutes.
+- **How I would explain it in an interview:** I measured apply and destroy times and verified the account afterwards by querying AWS, not by trusting Terraform's output.
+- **Open questions:** real cost of the session from Cost Explorer (tag Project=eks-sre-lab; lags about a day).
+
 ## Phase 3 - Observability and SLOs
 (no entries yet)
 
@@ -220,6 +230,7 @@ Record the real bill after each session. Source: AWS Billing console or Cost Exp
 | Date | Session | What was running | Hours up | Cost (USD) | Notes |
 |---|---|---|---|---|---|
 | 2026-12-12 | Phase 1 first apply | EKS 1.35, 2 spot nodes, no NAT | about 0.7 (22:27 to 23:07 UTC, incl. 14 min create, 12 min destroy) | pending Cost Explorer | check tomorrow, tag Project=eks-sre-lab |
+| 2026-12-13 | Phase 2 first deploy and drills | EKS 1.35, 2 spot nodes, demo app, no NAT | about 0.75 (16:04 to 16:49 UTC) | pending Cost Explorer | check Dec 14, tag Project=eks-sre-lab |
 
 ## Things I would do differently
 (fill in as they come up)

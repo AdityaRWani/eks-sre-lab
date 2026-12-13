@@ -1,0 +1,11 @@
+# Local learning setup only: Prometheus pulls /metrics from both services every 5 seconds.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: frontend
+    static_configs:
+      - targets: ["frontend:8080"]
+  - job_name: backend
+    static_configs:
+      - targets: ["backend:8081"]

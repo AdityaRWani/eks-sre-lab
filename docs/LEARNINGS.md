@@ -115,6 +115,19 @@ Rules for this file
 - **How I would explain it in an interview:** I built the failure modes into the app so drills are config changes, and I tested each one locally first. Testing found two bugs that would have broken the drills: per-worker metrics and a crash that never reached Kubernetes.
 - **Open questions:** does the CI plan run cleanly with the read-only role on a real pull request? What does `make up` plus a deploy cost for one session?
 
+### 2026-12-13 - Phase 2 - First real deploy of the app
+- **Goal:** prove the whole chain works on a real cluster: Terraform, ECR, image push, Helm, request through to Redis.
+- **What I did:** applied the saved plan (49 resources), logged in to ECR, built both images and pushed them tagged with the git commit, ran `helm upgrade --install --wait`, then tested through `kubectl port-forward` so no load balancer was created.
+- **What I learned:**
+  - Terraform created the ECR repositories in the same apply as the cluster, so the registry existed before I needed it.
+  - `--wait` makes Helm return only when pods pass their readiness probes, so "install complete" means the pods were healthy, not just submitted.
+  - The scheduler spread each service across both nodes (one pod per zone) without being asked, which the later node-loss drill can use.
+- **Surprises and mistakes:** `describe-images` showed extra untagged entries next to each tagged image. They are Docker's build attestation records, not leaked images.
+- **Decisions and why:** tested through `port-forward` instead of a load balancer, because a Service of type LoadBalancer costs money and has to be removed before `make down`.
+- **Evidence:** apply 2026-12-13 16:04:05Z to 16:18:39Z (14 min 34 s), 49 added, 0 destroyed. Images pushed with tag 354ba0f43b35. Helm release `demo` revision 1, 5 pods Running, 0 restarts, spread over the two nodes. Three requests through the frontend returned reads 1, 2, 3, and the frontend counter showed `status="200"` 3.0.
+- **How I would explain it in an interview:** I deployed through a pipeline I could describe end to end, and I verified it by sending real requests and reading the metric, not just by seeing pods Running.
+- **Open questions:** the real cost of a session with the app running; whether the CI deploy workflow works end to end (repo variables not set yet).
+
 ## Phase 3 - Observability and SLOs
 (no entries yet)
 
@@ -132,10 +145,10 @@ Each drill: time to detect, time to recover, SLO impact, what the alert missed, 
 How to use this: after each piece, write 2-3 sentences under each prompt without looking at the code. If you cannot, that is the part to revisit. Replace each `TODO` with your own text. Only record what you actually ran or understood.
 
 ### Piece 1 - The app
-- **What it does (one sentence, the request path):** TODO
-- **Where the order count lives and why that matters:** TODO
+- **What it does (one sentence, the request path):** A simple counter with frontend and backend. If the user calls the resource `/orders/<order_id>`, then  the service returns a fake order detail with number of times the order_id was called.
+- **Where the order count lives and why that matters:** Order count lives in backedn - Redis database. The state is stored in a database since frontend appsare disposable and can be restarted. However, storing the oreder count in database helps to retain the count even if frontend resets.
 - **What a counter and a histogram are, and why we count by status code:** TODO
-- **The three failure switches and what each does:** TODO
+- **The three failure switches and what each does:** FAIL_RATE, MAX_LATENCY_MS, CRASH_ON_START
 - **What I ran and saw (reads going up, the 500 from FAIL_RATE=1):** TODO
 - **Frontend behaviour when the backend fails vs when it is unreachable (500 relayed vs 502):** TODO
 

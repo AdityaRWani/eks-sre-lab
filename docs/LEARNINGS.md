@@ -220,6 +220,7 @@ How to use this: after each piece, write 2-3 sentences under each prompt without
 - **Checks I ran locally (terraform fmt, helm lint) and what they showed:** TODO
 
 ### Gaps I still have (questions to ask before the interview)
+- **REVISE LATER (flagged 2026-12-13): where the alert numbers 14.4x/1h and 6x/6h come from, and how to apply the logic.** I could follow the burn-rate arithmetic but not why those thresholds. Source: Google SRE Workbook, chapter 5 "Alerting on SLOs", section "Multiple Burn Rate Alerts", Table 5-6 (https://sre.google/workbook/alerting-on-slos/). Recipe to re-derive: pick the share of the monthly budget you are willing to lose before paging (2% in 1 h, 5% in 6 h; 10% in 3 days = ticket), then burn rate = share x 720 h / window h (0.02x720/1 = 14.4; 0.05x720/6 = 6; 0.10x720/72 = 1). The numbers are the book's recommended starting points, not laws. To do: re-read the chapter, redo the three calculations by hand for a different SLO (99.9%), and write the explanation in my own words.
 - TODO
 
 ---

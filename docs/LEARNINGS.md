@@ -141,6 +141,20 @@ Rules for this file
 - **How I would explain it in an interview:** Kubernetes reported a healthy service while a third of requests failed, because health probes and user-facing errors are different signals. That is why I am building SLO alerts from real request metrics.
 - **Open questions:** where do the 502s come from (terminating pods, missing preStop or readiness gap)? Does a PodDisruptionBudget or a graceful-shutdown setting remove them?
 
+### 2026-12-13 - Phase 2 - Preview drill: crash loop and rollback
+- **Goal:** see what a rolling update does when the new version cannot start, and practice the diagnose-then-rollback loop.
+- **What I did:** `helm upgrade --reuse-values --set backend.crashOnStart=true` (no `--wait`), watched `kubectl get pods`, read the dead container's output with `kubectl logs <pod> --previous`, then `helm rollback demo 3 --wait`.
+- **What I learned:**
+  - Without `--wait`, Helm printed "Upgrade complete" and STATUS deployed within seconds even though the new pod never started. Helm "deployed" only means the change was accepted by Kubernetes.
+  - The rolling update created one new pod and kept both old backend pods Running, because a Deployment does not remove old pods until the new one is ready. A crash on start stalls the rollout instead of taking the service down.
+  - `kubectl logs deploy/backend` can pick a healthy old pod. Use the crashing pod's name with `--previous` to read the run that died.
+  - The rollback re-activated the old ReplicaSet, so the two original backend pods were never restarted.
+- **Surprises and mistakes:** my first helm command failed twice: the binary was not on the Git Bash path, and I omitted the release name and chart path.
+- **Decisions and why:** left out `--wait` on the bad upgrade on purpose, so I could watch the stall instead of waiting for a 5 minute timeout.
+- **Evidence:** after the upgrade (revision 4): 2 old backend pods 1/1 Running, 1 new pod CrashLoopBackOff with 4 restarts after about 2 minutes. Log line: `backend: CRASH_ON_START is set, exiting`. After rollback (revision 5, to revision 3): 2 backend pods Running, 0 restarts, same pod names and age as before the upgrade. No traffic was measured during this drill, so user impact is not measured.
+- **How I would explain it in an interview:** a crash on start is caught by Kubernetes's readiness gate, so the old version keeps serving; a logic error such as a 30% error rate is not. The first needs a rollback you notice, the second needs SLO alerts to notice at all.
+- **Open questions:** how do I alert on a stalled rollout (for example a Deployment with unavailable replicas for more than a few minutes)?
+
 ## Phase 3 - Observability and SLOs
 (no entries yet)
 

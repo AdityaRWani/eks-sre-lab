@@ -127,6 +127,53 @@ Each drill: time to detect, time to recover, SLO impact, what the alert missed, 
 
 ---
 
+## My understanding, in my own words (guided walkthrough, 2026-12-13)
+
+How to use this: after each piece, write 2-3 sentences under each prompt without looking at the code. If you cannot, that is the part to revisit. Replace each `TODO` with your own text. Only record what you actually ran or understood.
+
+### Piece 1 - The app
+- **What it does (one sentence, the request path):** TODO
+- **Where the order count lives and why that matters:** TODO
+- **What a counter and a histogram are, and why we count by status code:** TODO
+- **The three failure switches and what each does:** TODO
+- **What I ran and saw (reads going up, the 500 from FAIL_RATE=1):** TODO
+- **Frontend behaviour when the backend fails vs when it is unreachable (500 relayed vs 502):** TODO
+
+### Piece 2 - The Dockerfile
+- **What an image is and what each line of the backend Dockerfile does:** TODO
+- **Why requirements are copied and installed before the code (layer caching):** TODO
+- **What I saw in the two builds (which steps were CACHED, which were rebuilt, build time):** TODO
+- **Why the app runs as a non-root user:** TODO
+- **Why gunicorn uses `--preload` and one worker with threads:** TODO
+
+### Piece 3 - Kubernetes and Helm
+- **Pod, Deployment, Service, label and selector, each in one sentence:** TODO
+- **Why the frontend calls the name `backend` and not a pod IP:** TODO
+- **Readiness probe vs liveness probe, and what each does to a failing pod:** TODO
+- **What Helm adds on top of plain Kubernetes YAML (templates plus values):** TODO
+- **What `helm template` showed me, and how I would make the backend fail 30% of requests with `helm upgrade`:** TODO
+
+### Piece 4 - Terraform and ECR
+- **Declarative infrastructure, resource, module, variable, output, each in one sentence:** TODO
+- **Why Terraform keeps state, and what the lock prevents:** TODO
+- **Sketch of the network (VPC, 2 subnets in 2 zones, gateway, route) and why two zones:** TODO
+- **How to read a plan line, and which of the three summary numbers I check first:** TODO
+- **What the 49 resources are, grouped (network 8, ECR 4, EKS about 37):** TODO
+- **What ECR is for, and what immutable tags and the lifecycle rule do:** TODO
+
+### Piece 5 - GitHub Actions
+- **Trigger, job, step, runner, each in one sentence:** TODO
+- **What pr.yml checks vs what deploy.yml changes:** TODO
+- **Why the PR role is read-only and the deploy role is admin, and how AWS enforces it:** TODO
+- **OIDC vs a stored access key:** TODO
+- **Why images are tagged with the git commit and not `latest`:** TODO
+- **Checks I ran locally (terraform fmt, helm lint) and what they showed:** TODO
+
+### Gaps I still have (questions to ask before the interview)
+- TODO
+
+---
+
 ## Cost log
 Record the real bill after each session. Source: AWS Billing console or Cost Explorer.
 

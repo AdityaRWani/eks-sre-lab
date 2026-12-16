@@ -1,0 +1,14 @@
+# Local learning setup: no real notifier. You read the alerts in the Alertmanager UI (http://localhost:9093).
+route:
+  receiver: default
+  group_by: [alertname]        # one notification per alert name, not one per series
+  group_wait: 10s              # wait this long to collect alerts of the same group before the first send
+  group_interval: 1m           # wait this long before sending news about a group that already notified
+  repeat_interval: 1h          # remind if still firing
+  routes:
+    - matchers: ['severity="page"']
+      receiver: pager
+
+receivers:
+  - name: default
+  - name: pager                # a real setup adds email_configs or sns_configs here (Piece 5)

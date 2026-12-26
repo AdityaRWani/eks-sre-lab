@@ -1,0 +1,21 @@
+# Alertmanager config for the cluster. `make obs-up` copies this to alertmanager.generated.yaml (untracked),
+# replacing TOPIC_ARN with the Terraform output alerts_topic_arn.
+# Same routing as app/alertmanager.yml: label severity=page goes to the pager receiver, which now emails you through SNS.
+alertmanager:
+  config:
+    route:
+      receiver: default
+      group_by: [alertname]
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 1h
+      routes:
+        - matchers: ['severity="page"']
+          receiver: pager
+    receivers:
+      - name: default
+      - name: pager
+        sns_configs:
+          - topic_arn: TOPIC_ARN
+            sigv4: { region: us-east-1 }
+            subject: '[lab] {{ .CommonLabels.alertname }}'

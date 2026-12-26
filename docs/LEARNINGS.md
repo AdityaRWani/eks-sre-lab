@@ -166,7 +166,33 @@ Rules for this file
 - **Open questions:** real cost of the session from Cost Explorer (tag Project=eks-sre-lab; lags about a day).
 
 ## Phase 3 - Observability and SLOs
-(no entries yet)
+
+### 2026-12-26 - Phase 3 - Piece 5: Prometheus on the cluster, SNS paging, first monitored drill
+- **Goal:** run the same SLO alert as the local setup on the real cluster, with kube-prometheus-stack, a ServiceMonitor and PrometheusRule from the demo chart, and a page that reaches my inbox through SNS.
+- **What I did:**
+  - Part A (no cost): added `servicemonitor.yaml` and `prometheusrule.yaml` to the demo chart behind `monitoring.enabled` (off by default). `helm lint` and `helm template` checked them.
+  - Part B: wrote `charts/observability/values.yaml` (kube-prometheus-stack sized for two small spot nodes), an Alertmanager config with an `sns_configs` receiver, `infra/envs/lab/alerting.tf` (SNS topic, email subscription, publish permission for the node role) and Makefile targets (`obs-up`, `dashboard`, `demo-monitored`, port-forwards, `obs-down`).
+  - Session: `terraform apply`, rebuild and push both images, `make obs-up`, `make demo-monitored`, an in-cluster load generator, then `helm upgrade --reuse-values --set backend.extraLatencyMs=600`, watched the alert, set latency back to 0, checked Grafana, `make obs-down`, `terraform destroy`.
+- **What I learned:**
+  - A ServiceMonitor is a Kubernetes object that tells the Prometheus Operator which Services to scrape, so new pods are found by label instead of by an edited target list. Prometheus only picks it up if the object's labels match what the Prometheus instance selects (the `release` label), or if `*NilUsesHelmValues` is set to false.
+  - The same alert rule as in `app/alerts.yml` worked unchanged as a PrometheusRule. Alertmanager routing by `severity="page"` worked unchanged too.
+  - Alertmanager can publish to SNS with `sns_configs` and `sigv4`. In this lab it used the node role through the instance metadata service. That is a shortcut: a real setup should use IRSA or Pod Identity so only the Alertmanager pod can publish.
+  - ECR repositories are destroyed with the cluster (`force_delete`), so every new session needs a rebuild and push before the demo can start.
+- **Surprises and mistakes:**
+  - Docker Desktop was not running, so I could not build. Starting it also started Docker Desktop's own Kubernetes, which switched my kubectl context to `docker-desktop`. I switched it back before deploying anything. Check `kubectl config current-context` before every helm or kubectl command.
+  - `docker build` did not load images into the local store, so the push failed with "tag does not exist". `docker buildx build --push` worked. The Dockerfiles need `app/` as the build context, not `app/frontend`.
+  - The Grafana container was OOMKilled at the chart's 256Mi limit when I opened the dashboard, then went into CrashLoopBackOff (likely the same cause while loading its bundled plugins; I did not confirm it for the second crash). Raising the limit to 512Mi and re-running `helm upgrade` fixed it. Prometheus data survived because its pod was not touched.
+  - My first `make port-forward-grafana` failed because I ran it in the wrong folder (no Makefile there).
+- **Decisions and why:** Sloth and OpenTelemetry are left for later parts so one failure shows at a time. Used `terraform apply` of a saved plan and the lab shortcut for SNS permissions, to keep Part B small.
+- **Evidence (all 2026-12-26, UTC):**
+  - Apply 16:11:30 to 16:24:47 (13 min 17 s). Destroy 17:40:28 to 17:52:19 (11 min 51 s), "Destroy complete! Resources: 52 destroyed" (49 earlier plus the SNS topic, subscription and policy). Afterwards AWS queries showed no cluster, instance, tagged VPC, ECR repository, SNS topic, load balancer or loose volume.
+  - kube-prometheus-stack chart version 96.11.0 (not pinned). All pods fit on the two nodes. 4 of 4 demo pods reported `up` in Prometheus.
+  - Baseline before the drill: bad ratio 0 at about 4.6 requests per second (in-cluster load generator).
+  - Drill: latency injected at 17:02:21. `BackendLatencyFastBurn` was pending at the 17:03:55 poll (about 90 s) and firing at the 17:04:26 poll (about 125 s). Polling every 30 s, so these are accurate to about 30 s. The rule needs both the 1 minute and 5 minute windows above 14.4x and `for: 30s`.
+  - Recovery: latency removed at 17:06:46. Alert no longer firing at the 17:07:51 poll (about 65 s), bad ratio 0 at 17:08:22.
+  - Alertmanager counters: 1 SNS notification sent, 0 failed. I confirmed the page email arrived and that the latency dashboard showed the spike and the 14.4x crossing (checked by me in Grafana).
+- **How I would explain it in an interview:** I moved my SLO alert from a laptop to a real EKS cluster using the Prometheus Operator, injected 600 ms of latency, and measured detection at about two minutes and recovery at about one minute, with a real email through SNS. The lab took shortcuts I can name: node-role permissions instead of IRSA, 1 and 5 minute windows instead of 1 hour and 5 minutes, and no persistent storage.
+- **Open questions:** how much of the detection time is the 1 minute rate window versus the 30 s `for`? What would a 1 hour and 5 minute window pair do to detection time for the same drill? Does Pod Identity work for Alertmanager with the same `sigv4` block?
 
 ## Phase 4 - Drills
 Each drill: time to detect, time to recover, SLO impact, what the alert missed, what the runbook was missing.
@@ -232,6 +258,7 @@ Record the real bill after each session. Source: AWS Billing console or Cost Exp
 |---|---|---|---|---|---|
 | 2026-12-12 | Phase 1 first apply | EKS 1.35, 2 spot nodes, no NAT | about 0.7 (22:27 to 23:07 UTC, incl. 14 min create, 12 min destroy) | pending Cost Explorer | check tomorrow, tag Project=eks-sre-lab |
 | 2026-12-13 | Phase 2 first deploy and drills | EKS 1.35, 2 spot nodes, demo app, no NAT | about 0.75 (16:04 to 16:49 UTC) | pending Cost Explorer | check Dec 14, tag Project=eks-sre-lab |
+| 2026-12-26 | Phase 3 Piece 5 Part B | EKS 1.35, 2 spot nodes, demo app, kube-prometheus-stack, SNS, no NAT | about 1.68 (16:11 to 17:52 UTC, incl. 13 min create, 12 min destroy) | pending Cost Explorer | check Dec 28, tag Project=eks-sre-lab |
 
 ## Things I would do differently
 (fill in as they come up)

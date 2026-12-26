@@ -29,3 +29,7 @@ apply_end.txt
 destroy.log
 destroy_start.txt
 destroy_end.txt
+
+# Holds the SNS topic ARN (contains the AWS account ID)
+charts/observability/alertmanager.generated.yaml
+charts/observability/topic.arn.tmp

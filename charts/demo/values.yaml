@@ -27,3 +27,11 @@ redis:
   resources:
     requests: { cpu: 25m, memory: 32Mi }
     limits: { memory: 64Mi }
+
+# Needs the Prometheus Operator CRDs (installed by kube-prometheus-stack). Off by default so a plain
+# `helm install` works on a cluster without them.
+monitoring:
+  enabled: false
+  # kube-prometheus-stack only picks up rules and monitors labelled release=<its Helm release name>
+  release: kube-prometheus-stack
+  scrapeInterval: 15s

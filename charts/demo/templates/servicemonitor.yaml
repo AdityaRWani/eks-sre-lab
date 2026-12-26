@@ -1,0 +1,17 @@
+{{- if .Values.monitoring.enabled }}
+# Tells Prometheus which Services to scrape. It selects Services by label, so when pods restart and get new IPs
+# nothing needs editing: Prometheus follows the Service's endpoints.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: demo
+  labels: { release: {{ .Values.monitoring.release | quote }} }
+spec:
+  selector:
+    matchExpressions:
+      - { key: app, operator: In, values: [frontend, backend] }
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.monitoring.scrapeInterval }}
+{{- end }}

@@ -196,58 +196,31 @@ Rules for this file
 
 ## Phase 4 - Drills
 Each drill: time to detect, time to recover, SLO impact, what the alert missed, what the runbook was missing.
-(no entries yet)
+
+### 2026-12-27 - Phase 4 - Drill 1: bad deploy adds latency, alert fires, rollback recovers
+- **Goal:** run the first formal drill with a script, measure time to detect and time to recover, and write a post-incident review.
+- **What I did:** new session (`make up`, `make images`, `make obs-up`, `make demo-monitored`), in-cluster load generator, 3 minutes of healthy baseline, then `scripts/drill1.sh`: `helm upgrade` with `backend.extraLatencyMs=600`, polled Prometheus every 5 s until the alert fired, held the fault 45 s so the page was sent, `helm rollback demo 1`, polled until the alert cleared. Then `make obs-down` and `terraform destroy`.
+- **What I learned:**
+  - A scripted drill gives repeatable numbers: the same fault fired in 174 s today against about 125 s timed by hand yesterday. A 50 s spread between two runs means I should quote a range ("2 to 3 minutes"), not one figure.
+  - The 5 minute window is the slow part of detection and the fast part of recovery: the alert needs both windows, so it clears as soon as the 1 minute window is clean.
+  - With a sequential load generator, request throughput falls when the backend slows (about 4.7 to about 1.2 requests per second), so the load generator understates real impact.
+  - `make images` removed the manual build and push steps that cost me time on 2026-12-26.
+- **Surprises and mistakes:**
+  - The email screenshot showed my account ID and email address in the unsubscribe footer. I cropped it before adding it to the repo. Screenshots need the same secret check as code.
+  - The page email carries no runbook link and its "Source" link points to an in-cluster address.
+  - I ran `make grafana-password` from the wrong folder again.
+  - **The first destroy failed.** After about 9 minutes the node security group and one subnet returned `DependencyViolation`. One network interface named `aws-K8S-...` was left in the VPC with status `available` (detached). The VPC CNI plugin creates these on the nodes, Terraform does not manage them, and it had not been cleaned up when the node terminated. No instances were left, so nothing was billing compute. I deleted the interface in the console (EC2, Network Interfaces) and re-ran `terraform destroy`, which removed the last 3 resources in 10 seconds. Before every teardown, check for stray interfaces in the lab VPC.
+- **Decisions and why:** Sloth and OpenTelemetry were left out of this release to keep the published cut small and verified. The README lists them as planned.
+- **Evidence (2026-12-27, UTC):** apply 12:17:32 to about 12:30 (about 13 min). Inject 12:36:42, upgrade returned after 12 s, alert pending at +142 s, firing at +174 s, rollback started at +224 s and finished after 9 s, alert cleared and 1 minute bad ratio 0 at +291 s (67 s after the rollback started). Alertmanager SNS counter 1 sent, 0 failed; email received at 7:39 AM EST. Teardown: `make obs-down`, then `terraform destroy` 12:50:08 to 13:21:23 (failed with DependencyViolation, 49 of 52 destroyed, see above), re-run 13:28:16 to 13:28:26 ("Destroy complete! Resources: 3 destroyed"). Afterwards `terraform state list` was empty and AWS queries showed no cluster, instance, tagged VPC, network interface, ECR repository, SNS topic, load balancer, loose volume, NAT gateway or Elastic IP. Full report: `docs/drills/drill-1-bad-deploy-latency.md`.
+- **How I would explain it in an interview:** I injected a slow release that Kubernetes could not see, measured that the SLO alert paged me in about three minutes and a one-command rollback restored service in about a minute, and wrote down what the alert and the runbook were missing (no runbook link in the page, no error-rate alert).
+- **Open questions:** how much faster does detection get with 1 minute and 5 minute windows tuned differently? What do the production windows (1 hour and 5 minutes) cost in detection time for this fault?
 
 ## Phase 5 - Release
-(no entries yet)
 
----
-
-## My understanding, in my own words (guided walkthrough, 2026-12-13)
-
-How to use this: after each piece, write 2-3 sentences under each prompt without looking at the code. If you cannot, that is the part to revisit. Replace each `TODO` with your own text. Only record what you actually ran or understood.
-
-### Piece 1 - The app
-- **What it does (one sentence, the request path):** A simple counter with frontend and backend. If the user calls the resource `/orders/<order_id>`, then  the service returns a fake order detail with number of times the order_id was called.
-- **Where the order count lives and why that matters:** Order count lives in backedn - Redis database. The state is stored in a database since frontend appsare disposable and can be restarted. However, storing the oreder count in database helps to retain the count even if frontend resets.
-- **What a counter and a histogram are, and why we count by status code:** TODO
-- **The three failure switches and what each does:** FAIL_RATE, MAX_LATENCY_MS, CRASH_ON_START
-- **What I ran and saw (reads going up, the 500 from FAIL_RATE=1):** TODO
-- **Frontend behaviour when the backend fails vs when it is unreachable (500 relayed vs 502):** TODO
-
-### Piece 2 - The Dockerfile
-- **What an image is and what each line of the backend Dockerfile does:** TODO
-- **Why requirements are copied and installed before the code (layer caching):** TODO
-- **What I saw in the two builds (which steps were CACHED, which were rebuilt, build time):** TODO
-- **Why the app runs as a non-root user:** TODO
-- **Why gunicorn uses `--preload` and one worker with threads:** TODO
-
-### Piece 3 - Kubernetes and Helm
-- **Pod, Deployment, Service, label and selector, each in one sentence:** TODO
-- **Why the frontend calls the name `backend` and not a pod IP:** TODO
-- **Readiness probe vs liveness probe, and what each does to a failing pod:** TODO
-- **What Helm adds on top of plain Kubernetes YAML (templates plus values):** TODO
-- **What `helm template` showed me, and how I would make the backend fail 30% of requests with `helm upgrade`:** TODO
-
-### Piece 4 - Terraform and ECR
-- **Declarative infrastructure, resource, module, variable, output, each in one sentence:** TODO
-- **Why Terraform keeps state, and what the lock prevents:** TODO
-- **Sketch of the network (VPC, 2 subnets in 2 zones, gateway, route) and why two zones:** TODO
-- **How to read a plan line, and which of the three summary numbers I check first:** TODO
-- **What the 49 resources are, grouped (network 8, ECR 4, EKS about 37):** TODO
-- **What ECR is for, and what immutable tags and the lifecycle rule do:** TODO
-
-### Piece 5 - GitHub Actions
-- **Trigger, job, step, runner, each in one sentence:** TODO
-- **What pr.yml checks vs what deploy.yml changes:** TODO
-- **Why the PR role is read-only and the deploy role is admin, and how AWS enforces it:** TODO
-- **OIDC vs a stored access key:** TODO
-- **Why images are tagged with the git commit and not `latest`:** TODO
-- **Checks I ran locally (terraform fmt, helm lint) and what they showed:** TODO
-
-### Gaps I still have (questions to ask before the interview)
-- **REVISE LATER (flagged 2026-12-13): where the alert numbers 14.4x/1h and 6x/6h come from, and how to apply the logic.** I could follow the burn-rate arithmetic but not why those thresholds. Source: Google SRE Workbook, chapter 5 "Alerting on SLOs", section "Multiple Burn Rate Alerts", Table 5-6 (https://sre.google/workbook/alerting-on-slos/). Recipe to re-derive: pick the share of the monthly budget you are willing to lose before paging (2% in 1 h, 5% in 6 h; 10% in 3 days = ticket), then burn rate = share x 720 h / window h (0.02x720/1 = 14.4; 0.05x720/6 = 6; 0.10x720/72 = 1). The numbers are the book's recommended starting points, not laws. To do: re-read the chapter, redo the three calculations by hand for a different SLO (99.9%), and write the explanation in my own words.
-- TODO
+### 2026-12-27 - Phase 5 - First public cut
+- **Goal:** publish the lab with the work that is real and measured, and say plainly what is not built.
+- **What I did:** rewrote the README (architecture diagram, SLO, drill table, shortcuts, what is and is not here), wrote a runbook and the drill 1 report, scanned the full git history and the working tree for account IDs, keys, personal email addresses and employer names, cropped a screenshot that showed my account ID, and moved my private study prompts out of this log.
+- **Decisions and why:** Sloth, OpenTelemetry and more drills are listed as planned and not claimed. The first commit carries my real email as author (made on GitHub before I set the no-reply address); I left it, because the address is already public elsewhere and a history rewrite was not worth the risk on release day.
 
 ---
 
@@ -259,9 +232,16 @@ Record the real bill after each session. Source: AWS Billing console or Cost Exp
 | 2026-12-12 | Phase 1 first apply | EKS 1.35, 2 spot nodes, no NAT | about 0.7 (22:27 to 23:07 UTC, incl. 14 min create, 12 min destroy) | pending Cost Explorer | check tomorrow, tag Project=eks-sre-lab |
 | 2026-12-13 | Phase 2 first deploy and drills | EKS 1.35, 2 spot nodes, demo app, no NAT | about 0.75 (16:04 to 16:49 UTC) | pending Cost Explorer | check Dec 14, tag Project=eks-sre-lab |
 | 2026-12-26 | Phase 3 Piece 5 Part B | EKS 1.35, 2 spot nodes, demo app, kube-prometheus-stack, SNS, no NAT | about 1.68 (16:11 to 17:52 UTC, incl. 13 min create, 12 min destroy) | pending Cost Explorer | check Dec 28, tag Project=eks-sre-lab |
+| 2026-12-27 | Phase 4 drill 1 | EKS 1.35, 2 spot nodes, demo app, kube-prometheus-stack, SNS, no NAT | about 1 (apply 12:17 UTC, cluster destroy started 12:50, cluster gone some minutes later; estimate, the log has no per-resource times) | pending Cost Explorer | check Dec 29, tag Project=eks-sre-lab. Final destroy finished 13:28 after a stray network interface; the leftover VPC pieces are free |
 
 ## Things I would do differently
-(fill in as they come up)
+- Put the image build and push in the Makefile from the first session (`make images` came on day four).
+- Check `kubectl config current-context` in every command: Docker Desktop's own Kubernetes silently switched my context once.
+- Set the Grafana memory limit to 512Mi from the start (256Mi was OOMKilled).
+- Add a `runbook_url` annotation to the alert before the first drill, so the page links to the runbook.
+- Run the load generator as a fixed-rate client; a sequential one slows down when the service slows down and understates the impact.
 
 ## Interview stories (pick the best 3 at release)
-(fill in as they come up)
+1. **Healthy to Kubernetes, broken for users (2026-12-13):** a 30% injected error rate left every pod Ready; only request metrics showed it. Rolled back in 8 s. Led to building the SLO alert.
+2. **SLO alert and rollback drill (2026-12-27):** 600 ms of injected latency, alert firing at 174 s, SNS page delivered, one-command rollback, alert cleared 67 s later; found that the page had no runbook link.
+3. **Grafana crash loop (2026-12-26):** read the restart reason (`OOMKilled`) from the pod status, raised the limit from 256Mi to 512Mi, re-ran `helm upgrade`, and the new Grafana pod came up healthy. Prometheus was not touched, so its metrics were kept.

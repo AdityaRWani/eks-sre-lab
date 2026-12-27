@@ -3,7 +3,7 @@ ENV := infra/envs/lab
 BUCKET = eks-sre-lab-tfstate-$(shell aws sts get-caller-identity --query Account --output text)
 INIT = terraform init -backend-config=bucket=$(BUCKET)
 
-.PHONY: obs-config fmt validate-bootstrap validate-lab plan up down obs-up obs-down dashboard demo-monitored grafana-password port-forward-grafana port-forward-prometheus port-forward-alertmanager
+.PHONY: images obs-config fmt validate-bootstrap validate-lab plan up down obs-up obs-down dashboard demo-monitored grafana-password port-forward-grafana port-forward-prometheus port-forward-alertmanager
 
 fmt:
 > terraform fmt -recursive
@@ -24,6 +24,17 @@ up:
 down:
 > @test -d $(ENV) || (echo "Nothing to destroy: $(ENV) does not exist" && exit 1)
 > cd $(ENV) && $(INIT) && terraform destroy
+
+# Builds both images for linux/amd64 and pushes them to ECR. Run after `make up`: the repos are destroyed with the cluster.
+# Usage: make images [TAG=...]   (default tag is the short git commit; Docker Desktop must be running)
+ACCOUNT_ID_NOW = $(shell aws sts get-caller-identity --query Account --output text)
+REGISTRY = $(ACCOUNT_ID_NOW).dkr.ecr.us-east-1.amazonaws.com
+TAG ?= $(shell git rev-parse --short HEAD)
+images:
+> aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $(REGISTRY)
+> docker buildx build --platform linux/amd64 --push -f app/frontend/Dockerfile -t $(REGISTRY)/eks-sre-lab/frontend:$(TAG) app
+> docker buildx build --platform linux/amd64 --push -f app/backend/Dockerfile -t $(REGISTRY)/eks-sre-lab/backend:$(TAG) app
+> @echo "pushed tag $(TAG)"
 
 # ---- Phase 3, Piece 5 Part B: monitoring on the cluster (run after `make up` and the kubeconfig command) ----
 OBS_VALUES = charts/observability/values.yaml

@@ -29,7 +29,17 @@ apply_end.txt
 destroy.log
 destroy_start.txt
 destroy_end.txt
+destroy2.log
+destroy2_start.txt
+destroy2_end.txt
+*.log
+
+# Raw screenshots and drill output (uncropped screenshots show account details)
+scratch/
 
 # Holds the SNS topic ARN (contains the AWS account ID)
 charts/observability/alertmanager.generated.yaml
 charts/observability/topic.arn.tmp
+
+# private study notes, not published
+docs/MY_NOTES.md

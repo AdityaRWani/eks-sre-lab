@@ -241,7 +241,7 @@ Record the real bill after each session. Source: AWS Billing console or Cost Exp
 - Add a `runbook_url` annotation to the alert before the first drill, so the page links to the runbook.
 - Run the load generator as a fixed-rate client; a sequential one slows down when the service slows down and understates the impact.
 
-## Interview stories (pick the best 3 at release)
+## Noteworthy observations:
 1. **Healthy to Kubernetes, broken for users (2026-12-13):** a 30% injected error rate left every pod Ready; only request metrics showed it. Rolled back in 8 s. Led to building the SLO alert.
 2. **SLO alert and rollback drill (2026-12-27):** 600 ms of injected latency, alert firing at 174 s, SNS page delivered, one-command rollback, alert cleared 67 s later; found that the page had no runbook link.
 3. **Grafana crash loop (2026-12-26):** read the restart reason (`OOMKilled`) from the pod status, raised the limit from 256Mi to 512Mi, re-ran `helm upgrade`, and the new Grafana pod came up healthy. Prometheus was not touched, so its metrics were kept.
